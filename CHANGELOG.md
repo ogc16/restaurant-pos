@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-03
+
+### Changed
+- **Rebuilt as a desktop WinForms application** in the NexaMartPOS single-project style, replacing the previous layered ASP.NET Core Web API + Blazor Server solution.
+- Replaced EF Core/Identity/JWT stack with a local SQLite data layer using `Microsoft.Data.Sqlite`, embedded `schema.sql`, and direct data access.
+- Replaced web UI with WinForms screens: Dashboard, POS, Orders, Tables, Menu, Customers, Inventory, Reports, Staff, Settings, and Help.
+
+### Added
+- PIN-based local staff authentication with hashed PIN storage and role-based access (Admin, Cashier, Waiter).
+- Local-first SQLite database bootstrap with seed data for categories, menu items, tables, inventory, and default users.
+- Order workflow, table management, payment dialog, inventory restock logging, audit logging, and report summaries.
+- README screenshots and desktop run scripts (`Start-RestaurantPOS.bat`, `Stop-RestaurantPOS.bat`).
+
 ## [1.0.0] - 2026-10-12
 
 ### Added
@@ -37,4 +50,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Route conflict and query-filter warnings in the API layer.
 - Seed data applied via EF Core `HasData` configuration.
 
+[2.0.0]: https://github.com/ogc16/restaurant-pos/releases/tag/v2.0.0
 [1.0.0]: https://github.com/ogc16/restaurant-pos/releases/tag/v1.0.0
