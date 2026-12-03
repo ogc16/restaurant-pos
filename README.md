@@ -43,6 +43,191 @@ A desktop Restaurant Point of Sale system rebuilt in the same single-project Win
 |---|---|
 | ![Inventory](Screenshots/07_inventory.png) | ![Reports](Screenshots/08_reports.png) |
 
+## UML Diagrams
+
+### Component Diagram
+
+```mermaid
+flowchart TB
+    subgraph UI["WinForms UI"]
+        Login[LoginForm]
+        Main[MainForm Shell]
+        Dash[DashboardForm]
+        POS[POSForm]
+        Orders[OrdersForm]
+        Tables[TablesForm]
+        Menu[MenuForm]
+        Customers[CustomersForm]
+        Inventory[InventoryForm]
+        Reports[ReportsForm]
+        Staff[StaffForm]
+        Settings[SettingsForm]
+        PayDlg[PaymentDialog]
+    end
+
+    subgraph Services["Services / App Logic"]
+        Auth[AuthService]
+        OrderSvc[OrderService]
+        Audit[AuditService]
+        Locale[LocaleService]
+        Session[AppSession]
+        Theme[Theme]
+    end
+
+    subgraph Data["Data Layer"]
+        DB[Database]
+        Schema[schema.sql]
+        SQLite[(SQLite\nrestaurantpos.db)]
+    end
+
+    Login --> Auth
+    Main --> Dash
+    Main --> POS
+    Main --> Orders
+    Main --> Tables
+    Main --> Menu
+    Main --> Customers
+    Main --> Inventory
+    Main --> Reports
+    Main --> Staff
+    Main --> Settings
+    POS --> PayDlg
+    POS --> OrderSvc
+    Orders --> OrderSvc
+    UI --> Session
+    UI --> Theme
+    UI --> Locale
+    Services --> DB
+    DB --> Schema
+    DB --> SQLite
+```
+
+### Domain Class Diagram
+
+```mermaid
+classDiagram
+    class MenuItem {
+        +int Id
+        +string Name
+        +string Description
+        +int CategoryId
+        +decimal Price
+        +decimal Cost
+        +bool IsAvailable
+        +bool IsDailySpecial
+        +string ImagePath
+    }
+
+    class Category {
+        +int Id
+        +string Name
+    }
+
+    class DiningTable {
+        +int Id
+        +string TableNumber
+        +int Capacity
+        +int Seats
+        +string Section
+        +string Status
+    }
+
+    class Customer {
+        +int Id
+        +string FullName
+        +string Phone
+        +string Email
+        +int LoyaltyPoints
+    }
+
+    class Order {
+        +long Id
+        +string OrderNo
+        +int TableId
+        +int? CustomerId
+        +string Waiter
+        +string Status
+        +decimal SubTotal
+        +decimal Tax
+        +decimal Discount
+        +decimal Total
+    }
+
+    class OrderItem {
+        +long Id
+        +long OrderId
+        +int MenuItemId
+        +string ItemName
+        +int Quantity
+        +decimal UnitPrice
+        +decimal LineTotal
+        +bool IsVoided
+    }
+
+    class Payment {
+        +long Id
+        +long OrderId
+        +decimal Amount
+        +decimal Tip
+        +string Method
+        +string Status
+    }
+
+    class InventoryItem {
+        +int Id
+        +string Name
+        +int Quantity
+        +string Unit
+        +int LowStockThreshold
+        +decimal CostPerUnit
+    }
+
+    class UserAccount {
+        +int Id
+        +string Username
+        +string DisplayName
+        +string Role
+        +bool IsActive
+    }
+
+    Category "1" --> "many" MenuItem : categorizes
+    DiningTable "1" --> "many" Order : hosts
+    Customer "0..1" --> "many" Order : places
+    Order "1" --> "many" OrderItem : contains
+    MenuItem "1" --> "many" OrderItem : ordered as
+    Order "1" --> "many" Payment : paid by
+    UserAccount "1" --> "many" Order : waiter
+```
+
+### Order Flow Sequence
+
+```mermaid
+sequenceDiagram
+    actor Staff
+    participant POS as POSForm
+    participant Pay as PaymentDialog
+    participant OS as OrderService
+    participant DB as Database
+    participant SQLite as SQLite DB
+
+    Staff->>POS: Select table/customer/items
+    Staff->>POS: Click Create & Pay
+    POS->>OS: CreateOrder(...)
+    OS->>DB: Insert Order + OrderItems
+    DB->>SQLite: BEGIN/INSERT/COMMIT
+    OS-->>POS: orderId
+    POS->>Pay: Show PaymentDialog(total)
+    Staff->>Pay: Confirm amount/method/tip
+    Pay-->>POS: Payment details
+    POS->>OS: AddPayment(orderId,...)
+    OS->>DB: Insert Payment
+    POS->>OS: CompleteOrderWithInventoryDeduction(orderId)
+    OS->>DB: Deduct inventory + stock movements
+    OS->>DB: Update order status = Completed
+    OS-->>POS: Completed
+    POS-->>Staff: Confirmation message
+```
+
 ## Project Structure
 
 ```
