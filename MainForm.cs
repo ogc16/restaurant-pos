@@ -63,7 +63,8 @@ public sealed class MainForm : Form
         MinimumSize = new Size(1100, 700);
         Font = Theme.BodyFont;
         BackColor = Theme.Background;
-        ShowIcon = false;
+        ShowIcon = true;
+        try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
         DoubleBuffered = true;
         BuildShell();
         if (_captureDirectory != null)

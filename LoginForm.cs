@@ -20,6 +20,7 @@ public sealed class LoginForm : Form
         MaximizeBox = false;
         MinimizeBox = false;
         ClientSize = new Size(520, 560);
+        try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
         BuildInterface();
         Shown += (_, _) => { _username.Focus(); _username.SelectAll(); };
     }
