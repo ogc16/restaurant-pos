@@ -52,6 +52,7 @@ public class MenuItem
     public bool IsDailySpecial { get; set; }
     public int PrepTimeMinutes { get; set; }
     public string ImageKey { get; set; } = "product";
+    public string ImagePath { get; set; } = string.Empty;
     public override string ToString() => Name;
 }
 

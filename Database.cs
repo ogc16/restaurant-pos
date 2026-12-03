@@ -31,8 +31,19 @@ public static class Database
             command.ExecuteNonQuery();
         }
 
+        ApplyMigrations(connection);
         SeedDefaults(connection);
         AuthService.EnsureSeedUsers();
+    }
+
+    private static void ApplyMigrations(SqliteConnection connection)
+    {
+        void Try(string sql)
+        {
+            try { using var cmd = connection.CreateCommand(); cmd.CommandText = sql; cmd.ExecuteNonQuery(); }
+            catch { /* idempotent */ }
+        }
+        Try("ALTER TABLE MenuItems ADD COLUMN ImagePath TEXT NOT NULL DEFAULT '';");
     }
 
     private static void SeedDefaults(SqliteConnection connection)
@@ -180,20 +191,21 @@ public static class Database
         IsAvailable = Convert.ToInt32(r["IsAvailable"]) == 1,
         IsDailySpecial = Convert.ToInt32(r["IsDailySpecial"]) == 1,
         PrepTimeMinutes = Convert.ToInt32(r["PrepTimeMinutes"]),
-        ImageKey = Convert.ToString(r["ImageKey"]) ?? "product"
+        ImageKey = Convert.ToString(r["ImageKey"]) ?? "product",
+        ImagePath = r.Table.Columns.Contains("ImagePath") ? Convert.ToString(r["ImagePath"]) ?? "" : ""
     };
 
     public static void SaveMenuItem(MenuItem item)
     {
         if (item.Id == 0)
         {
-            Execute(@"INSERT INTO MenuItems(Name,Description,CategoryId,Price,Cost,IsAvailable,IsDailySpecial,PrepTimeMinutes,ImageKey)
-                      VALUES(@n,@d,@c,@p,@cost,@a,@ds,@pt,@img)", cmd => BindMenuItem(cmd, item));
+            Execute(@"INSERT INTO MenuItems(Name,Description,CategoryId,Price,Cost,IsAvailable,IsDailySpecial,PrepTimeMinutes,ImageKey,ImagePath)
+                      VALUES(@n,@d,@c,@p,@cost,@a,@ds,@pt,@img,@path)", cmd => BindMenuItem(cmd, item));
             item.Id = Convert.ToInt32(Scalar("SELECT last_insert_rowid()"));
         }
         else
         {
-            Execute(@"UPDATE MenuItems SET Name=@n,Description=@d,CategoryId=@c,Price=@p,Cost=@cost,IsAvailable=@a,IsDailySpecial=@ds,PrepTimeMinutes=@pt,ImageKey=@img WHERE Id=@id",
+            Execute(@"UPDATE MenuItems SET Name=@n,Description=@d,CategoryId=@c,Price=@p,Cost=@cost,IsAvailable=@a,IsDailySpecial=@ds,PrepTimeMinutes=@pt,ImageKey=@img,ImagePath=@path WHERE Id=@id",
                 cmd => { BindMenuItem(cmd, item); cmd.Parameters.AddWithValue("@id", item.Id); });
         }
     }
@@ -209,6 +221,16 @@ public static class Database
         cmd.Parameters.AddWithValue("@ds", item.IsDailySpecial ? 1 : 0);
         cmd.Parameters.AddWithValue("@pt", item.PrepTimeMinutes);
         cmd.Parameters.AddWithValue("@img", item.ImageKey ?? "product");
+        cmd.Parameters.AddWithValue("@path", item.ImagePath ?? "");
+    }
+
+    public static string MenuImagesDirectory => Path.Combine(AppContext.BaseDirectory, "Data", "Images", "Menu");
+
+    public static string ResolveMenuImagePath(string imagePath)
+    {
+        if (string.IsNullOrWhiteSpace(imagePath)) return string.Empty;
+        if (Path.IsPathRooted(imagePath)) return imagePath;
+        return Path.Combine(AppContext.BaseDirectory, imagePath.Replace('/', Path.DirectorySeparatorChar));
     }
 
     public static void DeleteMenuItem(int id) => Execute("DELETE FROM MenuItems WHERE Id=@id", c => c.Parameters.AddWithValue("@id", id));

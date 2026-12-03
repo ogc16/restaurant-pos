@@ -16,7 +16,8 @@ CREATE TABLE IF NOT EXISTS MenuItems (
     IsAvailable     INTEGER NOT NULL DEFAULT 1,
     IsDailySpecial  INTEGER NOT NULL DEFAULT 0,
     PrepTimeMinutes INTEGER NOT NULL DEFAULT 0,
-    ImageKey        TEXT    NOT NULL DEFAULT 'product'
+    ImageKey        TEXT    NOT NULL DEFAULT 'product',
+    ImagePath       TEXT    NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS DiningTables (
