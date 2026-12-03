@@ -30,3 +30,9 @@ jobs:
 
       - name: Build (Release)
         run: dotnet build RestaurantPOS.csproj --configuration Release --no-restore
+
+      - name: Restore tests
+        run: dotnet restore Tests/RestaurantPOS.Tests.csproj
+
+      - name: Test
+        run: dotnet test Tests/RestaurantPOS.Tests.csproj --configuration Release --verbosity normal

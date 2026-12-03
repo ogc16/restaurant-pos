@@ -146,6 +146,10 @@ public static class OrderService
     public static void AddPayment(long orderId, decimal amount, decimal tip, string method, string reference = "")
     {
         if (amount <= 0) throw new InvalidOperationException("Payment amount must be greater than zero.");
+        var provider = PaymentProviderFactory.GetProvider(method);
+        PaymentResult result = provider.Process(amount, tip, method, reference);
+        if (!result.Success) throw new InvalidOperationException(result.Error);
+
         string now = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
         using SqliteConnection conn = Database.Open();
         using SqliteTransaction tx = conn.BeginTransaction();
@@ -154,19 +158,20 @@ public static class OrderService
             using (SqliteCommand cmd = conn.CreateCommand())
             {
                 cmd.Transaction = tx;
-                cmd.CommandText = @"INSERT INTO Payments(OrderId,Amount,Tip,Method,Status,TransactionId,Reference,PaidAt)
-                                    VALUES(@oid,@amt,@tip,@m,'Completed',@txid,@ref,@now)";
+                cmd.CommandText = @"INSERT INTO Payments(OrderId,Amount,Tip,Method,Status,TransactionId,Reference,Provider,ExternalRef,PaidAt)
+                                    VALUES(@oid,@amt,@tip,@m,'Completed',@txid,@ref,@prov,@ext,@now)";
                 cmd.Parameters.AddWithValue("@oid", orderId);
                 cmd.Parameters.AddWithValue("@amt", amount);
                 cmd.Parameters.AddWithValue("@tip", Math.Max(0, tip));
                 cmd.Parameters.AddWithValue("@m", string.IsNullOrWhiteSpace(method) ? "Cash" : method);
-                cmd.Parameters.AddWithValue("@txid", "TXN-" + Guid.NewGuid().ToString("N")[..12].ToUpperInvariant());
+                cmd.Parameters.AddWithValue("@txid", result.TransactionId);
                 cmd.Parameters.AddWithValue("@ref", reference ?? "");
+                cmd.Parameters.AddWithValue("@prov", result.Provider ?? "Internal");
+                cmd.Parameters.AddWithValue("@ext", result.ExternalRef ?? "");
                 cmd.Parameters.AddWithValue("@now", now);
                 cmd.ExecuteNonQuery();
             }
 
-            // update order tip total
             using (SqliteCommand up = conn.CreateCommand())
             {
                 up.Transaction = tx;
@@ -176,7 +181,6 @@ public static class OrderService
                 up.ExecuteNonQuery();
             }
 
-            // deduct inventory for completed payment? Deduct on order completion to be simple. We deduct on Completed status below.
             tx.Commit();
             AuditService.Log("Payment", orderId.ToString(), "Create", AppSession.DisplayName, afterJson: $"{method}:{amount}+{tip}");
         }
@@ -242,5 +246,28 @@ public static class OrderService
     {
         object val = Database.Scalar("SELECT IFNULL(SUM(Amount+Tip),0) FROM Payments WHERE OrderId=@id AND Status='Completed'", c => c.Parameters.AddWithValue("@id", orderId));
         return val == null || val == DBNull.Value ? 0m : Convert.ToDecimal(val);
+    }
+
+    public static List<decimal> SplitEvenly(decimal total, int parts)
+    {
+        if (parts <= 0) throw new ArgumentOutOfRangeException(nameof(parts));
+        total = Math.Round(total, 2);
+        long totalCents = (long)Math.Round(total * 100m, 0, MidpointRounding.AwayFromZero);
+        long baseCents = totalCents / parts;
+        long remainder = totalCents % parts;
+        var result = new List<decimal>(parts);
+        for (int i = 0; i < parts; i++)
+        {
+            long cents = baseCents + (i < remainder ? 1 : 0);
+            result.Add(cents / 100m);
+        }
+        return result;
+    }
+
+    public static decimal GetRemainingAmount(long orderId)
+    {
+        Order order = Database.GetOrder(orderId) ?? throw new InvalidOperationException("Order not found.");
+        decimal paid = GetPaidAmount(orderId);
+        return Math.Max(0m, Math.Round(order.Total - paid, 2));
     }
 }

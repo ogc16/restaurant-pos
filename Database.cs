@@ -43,7 +43,40 @@ public static class Database
             try { using var cmd = connection.CreateCommand(); cmd.CommandText = sql; cmd.ExecuteNonQuery(); }
             catch { /* idempotent */ }
         }
+
         Try("ALTER TABLE MenuItems ADD COLUMN ImagePath TEXT NOT NULL DEFAULT '';");
+        Try("ALTER TABLE MenuItems ADD COLUMN KotStation TEXT NOT NULL DEFAULT 'Kitchen';");
+        Try("ALTER TABLE Orders ADD COLUMN OrderMode TEXT NOT NULL DEFAULT 'DineIn';");
+        Try("ALTER TABLE Orders ADD COLUMN DiscountReason TEXT NOT NULL DEFAULT '';");
+        Try("ALTER TABLE Orders ADD COLUMN TaxRate REAL NOT NULL DEFAULT 0;");
+        Try("ALTER TABLE Orders ADD COLUMN ShiftId INTEGER NOT NULL DEFAULT 0;");
+        Try("ALTER TABLE OrderItems ADD COLUMN TaxAmount REAL NOT NULL DEFAULT 0;");
+        Try("ALTER TABLE OrderItems ADD COLUMN DiscountAmount REAL NOT NULL DEFAULT 0;");
+        Try("ALTER TABLE OrderItems ADD COLUMN ModifiersJson TEXT NOT NULL DEFAULT '[]';");
+        Try("ALTER TABLE OrderItems ADD COLUMN KotStation TEXT NOT NULL DEFAULT 'Kitchen';");
+        Try("ALTER TABLE OrderItems ADD COLUMN Course TEXT NOT NULL DEFAULT '';");
+        Try("ALTER TABLE OrderItems ADD COLUMN VoidReason TEXT NOT NULL DEFAULT '';");
+        Try("ALTER TABLE Payments ADD COLUMN Provider TEXT NOT NULL DEFAULT 'Internal';");
+        Try("ALTER TABLE Payments ADD COLUMN ExternalRef TEXT NOT NULL DEFAULT '';");
+
+        Try(@"CREATE TABLE IF NOT EXISTS MenuItemModifiers (
+            Id INTEGER PRIMARY KEY AUTOINCREMENT, MenuItemId INTEGER NOT NULL REFERENCES MenuItems(Id) ON DELETE CASCADE,
+            Name TEXT NOT NULL, PriceDelta REAL NOT NULL DEFAULT 0, IsRequired INTEGER NOT NULL DEFAULT 0, GroupName TEXT NOT NULL DEFAULT '');");
+        Try(@"CREATE TABLE IF NOT EXISTS OrderItemModifiers (
+            Id INTEGER PRIMARY KEY AUTOINCREMENT, OrderItemId INTEGER NOT NULL REFERENCES OrderItems(Id) ON DELETE CASCADE,
+            Name TEXT NOT NULL, PriceDelta REAL NOT NULL DEFAULT 0);");
+        Try(@"CREATE TABLE IF NOT EXISTS Shifts (
+            Id INTEGER PRIMARY KEY AUTOINCREMENT, RegisterId INTEGER NOT NULL DEFAULT 1, Cashier TEXT NOT NULL,
+            OpenedAt TEXT NOT NULL, ClosedAt TEXT NOT NULL DEFAULT '', OpeningFloat REAL NOT NULL DEFAULT 0,
+            ClosingCash REAL NOT NULL DEFAULT 0, ExpectedCash REAL NOT NULL DEFAULT 0, Status TEXT NOT NULL DEFAULT 'Open', Notes TEXT NOT NULL DEFAULT '');");
+        Try(@"CREATE TABLE IF NOT EXISTS CashDrawerEvents (
+            Id INTEGER PRIMARY KEY AUTOINCREMENT, ShiftId INTEGER NOT NULL REFERENCES Shifts(Id), Type TEXT NOT NULL,
+            Amount REAL NOT NULL DEFAULT 0, Reason TEXT NOT NULL DEFAULT '', Cashier TEXT NOT NULL, CreatedAt TEXT NOT NULL);");
+        Try(@"CREATE TABLE IF NOT EXISTS PaymentExceptions (
+            Id INTEGER PRIMARY KEY AUTOINCREMENT, OrderId INTEGER NOT NULL DEFAULT 0, PaymentId INTEGER NOT NULL DEFAULT 0,
+            Type TEXT NOT NULL, Amount REAL NOT NULL DEFAULT 0, Reason TEXT NOT NULL DEFAULT '', ApprovedBy TEXT NOT NULL DEFAULT '', CreatedAt TEXT NOT NULL);");
+        Try("CREATE INDEX IF NOT EXISTS idx_shifts_status ON Shifts(Status);");
+        Try("CREATE INDEX IF NOT EXISTS idx_drawer_shift ON CashDrawerEvents(ShiftId);");
     }
 
     private static void SeedDefaults(SqliteConnection connection)

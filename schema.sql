@@ -17,7 +17,8 @@ CREATE TABLE IF NOT EXISTS MenuItems (
     IsDailySpecial  INTEGER NOT NULL DEFAULT 0,
     PrepTimeMinutes INTEGER NOT NULL DEFAULT 0,
     ImageKey        TEXT    NOT NULL DEFAULT 'product',
-    ImagePath       TEXT    NOT NULL DEFAULT ''
+    ImagePath       TEXT    NOT NULL DEFAULT '',
+    KotStation      TEXT    NOT NULL DEFAULT 'Kitchen'
 );
 
 CREATE TABLE IF NOT EXISTS DiningTables (
@@ -58,12 +59,16 @@ CREATE TABLE IF NOT EXISTS Orders (
     Waiter         TEXT    NOT NULL DEFAULT '',
     SeatNumber     INTEGER NOT NULL DEFAULT 1,
     Status         TEXT    NOT NULL DEFAULT 'Pending',
+    OrderMode      TEXT    NOT NULL DEFAULT 'DineIn',
     SubTotal       REAL    NOT NULL DEFAULT 0,
     Tax            REAL    NOT NULL DEFAULT 0,
     Discount       REAL    NOT NULL DEFAULT 0,
+    DiscountReason TEXT    NOT NULL DEFAULT '',
+    TaxRate        REAL    NOT NULL DEFAULT 0,
     Tip            REAL    NOT NULL DEFAULT 0,
     Total          REAL    NOT NULL DEFAULT 0,
     Notes          TEXT    NOT NULL DEFAULT '',
+    ShiftId        INTEGER NOT NULL DEFAULT 0,
     CreatedAt      TEXT    NOT NULL,
     UpdatedAt      TEXT    NOT NULL DEFAULT ''
 );
@@ -76,8 +81,14 @@ CREATE TABLE IF NOT EXISTS OrderItems (
     UnitPrice           REAL    NOT NULL,
     Quantity            INTEGER NOT NULL CHECK (Quantity > 0),
     LineTotal           REAL    NOT NULL,
+    TaxAmount           REAL    NOT NULL DEFAULT 0,
+    DiscountAmount      REAL    NOT NULL DEFAULT 0,
+    ModifiersJson       TEXT    NOT NULL DEFAULT '[]',
+    KotStation          TEXT    NOT NULL DEFAULT 'Kitchen',
+    Course              TEXT    NOT NULL DEFAULT '',
     SpecialInstructions TEXT    NOT NULL DEFAULT '',
-    IsVoided            INTEGER NOT NULL DEFAULT 0
+    IsVoided            INTEGER NOT NULL DEFAULT 0,
+    VoidReason          TEXT    NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS Payments (
@@ -89,6 +100,8 @@ CREATE TABLE IF NOT EXISTS Payments (
     Status        TEXT    NOT NULL DEFAULT 'Completed',
     TransactionId TEXT    NOT NULL DEFAULT '',
     Reference     TEXT    NOT NULL DEFAULT '',
+    Provider      TEXT    NOT NULL DEFAULT 'Internal',
+    ExternalRef   TEXT    NOT NULL DEFAULT '',
     PaidAt        TEXT    NOT NULL
 );
 
@@ -173,6 +186,56 @@ INSERT OR IGNORE INTO Settings(Key, Value) VALUES
     ('TaxRate', '0.08'),
     ('ReceiptFooter', 'Thank you for dining with us!'),
     ('PaymentMethods', 'Cash,Credit Card,Debit Card,Mobile Money');
+
+CREATE TABLE IF NOT EXISTS MenuItemModifiers (
+    Id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    MenuItemId  INTEGER NOT NULL REFERENCES MenuItems(Id) ON DELETE CASCADE,
+    Name        TEXT    NOT NULL,
+    PriceDelta  REAL    NOT NULL DEFAULT 0,
+    IsRequired  INTEGER NOT NULL DEFAULT 0,
+    GroupName   TEXT    NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS OrderItemModifiers (
+    Id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    OrderItemId INTEGER NOT NULL REFERENCES OrderItems(Id) ON DELETE CASCADE,
+    Name        TEXT    NOT NULL,
+    PriceDelta  REAL    NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS Shifts (
+    Id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    RegisterId    INTEGER NOT NULL DEFAULT 1,
+    Cashier       TEXT    NOT NULL,
+    OpenedAt      TEXT    NOT NULL,
+    ClosedAt      TEXT    NOT NULL DEFAULT '',
+    OpeningFloat  REAL    NOT NULL DEFAULT 0,
+    ClosingCash   REAL    NOT NULL DEFAULT 0,
+    ExpectedCash  REAL    NOT NULL DEFAULT 0,
+    Status        TEXT    NOT NULL DEFAULT 'Open',
+    Notes         TEXT    NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS CashDrawerEvents (
+    Id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    ShiftId   INTEGER NOT NULL REFERENCES Shifts(Id),
+    Type      TEXT    NOT NULL,
+    Amount    REAL    NOT NULL DEFAULT 0,
+    Reason    TEXT    NOT NULL DEFAULT '',
+    Cashier   TEXT    NOT NULL,
+    CreatedAt TEXT    NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS PaymentExceptions (
+    Id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    OrderId   INTEGER NOT NULL DEFAULT 0,
+    PaymentId INTEGER NOT NULL DEFAULT 0,
+    Type      TEXT    NOT NULL,
+    Amount    REAL    NOT NULL DEFAULT 0,
+    Reason    TEXT    NOT NULL DEFAULT '',
+    ApprovedBy TEXT   NOT NULL DEFAULT '',
+    CreatedAt TEXT    NOT NULL
+);
 
 CREATE INDEX IF NOT EXISTS idx_menuitems_category ON MenuItems(CategoryId);
 CREATE INDEX IF NOT EXISTS idx_orders_table ON Orders(TableId);
